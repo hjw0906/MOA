@@ -1,0 +1,68 @@
+name: Release MOA (Windows EXE + Android APK)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python -m pip install --upgrade pip
+          pip install -r desktop/windows/requirements.txt
+          python -m unittest discover -s tests -p "test_*.py" -v
+          pyinstaller --clean --noconfirm desktop/windows/moa_windows.spec
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: dist/MOA-Windows-x64.exe
+
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - working-directory: mobile/android
+        run: gradle assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: mobile/android/app/build/outputs/apk/release/*.apk
+
+  publish-release:
+    needs: [build-windows, build-android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag_name || github.ref_name }}
+          name: "MOA ${{ github.event.inputs.tag_name || github.ref_name }}"
+          generate_release_notes: true
+          files: |
+            release-assets/release-windows/MOA-Windows-x64.exe
+            release-assets/release-android/*.apk

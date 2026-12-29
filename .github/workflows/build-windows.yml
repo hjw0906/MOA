@@ -1,0 +1,50 @@
+name: Build MOA Windows Desktop (.exe)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout MOA Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r desktop/windows/requirements.txt
+
+      - name: Run Core & Automation Tests
+        run: |
+          python -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Build Windows Standalone Executable (PyInstaller)
+        run: |
+          pyinstaller --clean --noconfirm desktop/windows/moa_windows.spec
+
+      - name: Package Portable ZIP
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/release | Out-Null
+          Copy-Item dist/MOA-Windows-x64.exe dist/release/MOA-Windows-x64.exe
+          Copy-Item README.md dist/release/README.md
+          Compress-Archive -Path dist/release/* -DestinationPath dist/MOA-Windows-x64-Portable.zip -Force
+
+      - name: Upload Windows EXE & Portable ZIP Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MOA-Windows-x64
+          path: |
+            dist/MOA-Windows-x64.exe
+            dist/MOA-Windows-x64-Portable.zip
+          retention-days: 30

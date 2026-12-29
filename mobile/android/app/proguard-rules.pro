@@ -1,0 +1,2 @@
+-keep class com.moa.agent.** { *; }
+-dontwarn org.bouncycastle.**

@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">MOA</string>
+    <string name="accessibility_description">MOA 로컬 화면 텍스트 읽기 및 승인 기반 보조 자동화 서비스 (외부 서버 전송 없음)</string>
+</resources>
